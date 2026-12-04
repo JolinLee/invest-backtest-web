@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>長期投資複利回測實驗室 | 定期定額 vs 單筆投入</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+</head>
+<body>
+    <div class="app-shell">
+        <!-- 頂部導覽與快速情境列 -->
+        <header class="top-header">
+            <div class="brand-area">
+                <div class="brand-icon">📈</div>
+                <div>
+                    <h1>長期投資複利回測實驗室</h1>
+                    <p class="subtitle">2010 年至今真實每日收盤數據 • 純指數漲跌幅複利模擬</p>
+                </div>
+            </div>
+            <div class="header-status">
+                <div class="data-badge" id="dataStatusBadge">
+                    <span class="pulse-dot"></span>
+                    <span id="dataUpdatedText">載入市場數據中...</span>
+                </div>
+                <button class="btn-refresh" id="refreshBtn" title="本地伺服器模式可即時重新抓取最新收盤價" style="display: none;">
+                    ↻ 同步最新
+                </button>
+            </div>
+        </header>
+
+        <!-- 快速情境標籤列 -->
+        <section class="presets-bar">
+            <span class="presets-label">⚡ 快速情境試算：</span>
+            <div class="presets-chips">
+                <button class="preset-chip" data-preset="2010_full">2010 起長跑</button>
+                <button class="preset-chip active" data-preset="2015_full">2015 預設起跑</button>
+                <button class="preset-chip" data-preset="2020_covid">2020 疫情低點進場</button>
+                <button class="preset-chip" data-preset="2022_bear">2022 升息熊市考驗</button>
+                <button class="preset-chip" data-preset="last_5y">近 5 年複利</button>
+                <button class="preset-chip" data-preset="last_3y">近 3 年趨勢</button>
+            </div>
+        </section>
+
+        <!-- 主體雙欄儀表板 -->
+        <main class="dashboard-grid">
+            <!-- 左側：策略控制台 -->
+            <aside class="control-panel card">
+                <div class="panel-section">
+                    <label class="section-title">1. 選擇投資策略</label>
+                    <div class="segmented-control" id="strategyControl">
+                        <button class="seg-btn active" data-strategy="dca">
+                            <span class="seg-title">定期定額</span>
+                            <span class="seg-sub">每月紀律扣款</span>
+                        </button>
+                        <button class="seg-btn" data-strategy="lump">
+                            <span class="seg-title">單筆投入</span>
+                            <span class="seg-sub">期初一次買進</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <label class="section-title">2. 選擇追蹤標的</label>
+                    <div class="index-cards" id="indexCards">
+                        <button class="index-card active" data-index="SP500">
+                            <div class="idx-left">
+                                <span class="idx-flag" aria-label="美國">🇺🇸</span>
+                                <div class="idx-top">
+                                    <span class="idx-name">標普 500</span>
+                                    <span class="idx-ticker">S&P 500 • 美國大盤</span>
+                                </div>
+                            </div>
+                            <div class="idx-price" id="price-SP500">--</div>
+                        </button>
+                        <button class="index-card" data-index="NDX">
+                            <div class="idx-left">
+                                <span class="idx-flag" aria-label="美國">🇺🇸</span>
+                                <div class="idx-top">
+                                    <span class="idx-name">那斯達克 100</span>
+                                    <span class="idx-ticker">Nasdaq 100 • 科技龍頭</span>
+                                </div>
+                            </div>
+                            <div class="idx-price" id="price-NDX">--</div>
+                        </button>
+                        <button class="index-card" data-index="TWII">
+                            <div class="idx-left">
+                                <span class="idx-flag" aria-label="台灣">🇹🇼</span>
+                                <div class="idx-top">
+                                    <span class="idx-name">台灣加權指數</span>
+                                    <span class="idx-ticker">TAIEX • 台灣大盤</span>
+                                </div>
+                            </div>
+                            <div class="idx-price" id="price-TWII">--</div>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <label class="section-title" id="amountLabel">3. 每月定期定額投入金額</label>
+                    <div class="amount-input-wrap">
+                        <span class="currency-prefix">$</span>
+                        <input type="number" id="amountInput" value="10000" min="100" step="1000">
+                    </div>
+                    <input type="range" id="amountSlider" min="1000" max="100000" step="1000" value="10000" class="styled-slider">
+                    <div class="quick-amounts" id="quickAmounts">
+                        <!-- 由 JS 依策略動態切換 -->
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <label class="section-title">4. 投資時間區間 (可自由決定進場點)</label>
+                    <div class="date-row">
+                        <div class="date-field">
+                            <label for="startDate">開始投入日期</label>
+                            <input type="date" id="startDate" value="2015-01-01" min="2010-01-01">
+                        </div>
+                        <div class="date-field">
+                            <label for="endDate">結束結算日期</label>
+                            <input type="date" id="endDate" min="2010-01-01">
+                        </div>
+                    </div>
+
+                    <div class="dca-day-row" id="dcaDayRow">
+                        <div class="dca-day-header">
+                            <label for="dcaDay">每月扣款日 (遇假日自動順延下個交易日)</label>
+                            <span class="dca-day-val" id="dcaDayVal">每月 5 號</span>
+                        </div>
+                        <input type="range" id="dcaDay" min="1" max="28" value="5" class="styled-slider">
+                    </div>
+                </div>
+
+                <div class="info-note">
+                    💡 每次開啟皆為全新試算，不留存個人資料。計算採該指數每日真實收盤價之漲跌幅複利累進，未扣除交易手續費與稅負。
+                </div>
+            </aside>
+
+            <!-- 右側：KPI 成績單 + 圖表 + 明細 -->
+            <section class="results-area">
+                <!-- 四大 KPI 卡片 -->
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-label">總投入金額</div>
+                        <div class="kpi-value amber" id="kpiInvested">--</div>
+                        <div class="kpi-sub" id="kpiInvestCount">--</div>
+                    </div>
+                    <div class="kpi-card highlight-kpi">
+                        <div class="kpi-label">複利成長總金額</div>
+                        <div class="kpi-value emerald" id="kpiFinalValue">--</div>
+                        <div class="kpi-sub" id="kpiMultiple">資產放大 -- 倍</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">總報酬 (淨損益)</div>
+                        <div class="kpi-value" id="kpiTotalReturn">--</div>
+                        <div class="kpi-sub" id="kpiReturnPct">--</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">年化報酬率 (CAGR)</div>
+                        <div class="kpi-value cyan" id="kpiCagr">--</div>
+                        <div class="kpi-sub red-text" id="kpiMdd">期間最大回撤: --</div>
+                    </div>
+                </div>
+
+                <!-- 互動複利成長圖表 -->
+                <div class="chart-card card">
+                    <div class="chart-header">
+                        <div>
+                            <h2 id="chartTitle">複利成長曲線 vs 累計投入本金</h2>
+                            <p class="chart-subtitle" id="chartSubtitle">滑鼠移至圖表可查看每日指數點位與帳戶資產變化</p>
+                        </div>
+                        <div class="chart-legend-badges">
+                            <span class="legend-dot emerald-bg"></span> 複利成長總金額
+                            <span class="legend-dot amber-bg"></span> 累計投入本金
+                        </div>
+                    </div>
+                    <div id="growthChart" class="chart-container"></div>
+                </div>
+
+                <!-- 逐年績效拆解表 -->
+                <div class="table-card card">
+                    <div class="table-header" id="toggleTableBtn">
+                        <div>
+                            <h3>📅 逐年複利成長明細表</h3>
+                            <span class="table-hint">檢視每年底的本金累積與複利雪球效應</span>
+                        </div>
+                        <button class="btn-toggle" id="tableToggleIcon">收合 ▲</button>
+                    </div>
+                    <div class="table-wrapper" id="yearlyTableWrapper">
+                        <table class="yearly-table">
+                            <thead>
+                                <tr>
+                                    <th>年度</th>
+                                    <th>年底收盤點位</th>
+                                    <th>累計投入本金</th>
+                                    <th>年底複利總金額</th>
+                                    <th>累計淨損益</th>
+                                    <th>累計報酬率</th>
+                                </tr>
+                            </thead>
+                            <tbody id="yearlyTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="data/market_data.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
